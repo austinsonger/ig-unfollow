@@ -163,6 +163,130 @@
     state.filtered = [...state.accounts];
   }
 
+  /* ---------- Unfollow logic ---------- */
+
+  async function unfollowAccount(account) {
+    if (!account.element || !document.body.contains(account.element)) {
+      const dialog = findFollowingDialog();
+      if (!dialog) throw new Error('Following dialog disappeared.');
+      const rows = findAccountRows(dialog);
+      const refreshed = rows
+        .map(parseAccountRow)
+        .find((a) => a && a.username === account.username);
+      if (!refreshed) throw new Error('Account row no longer visible.');
+      account.element = refreshed.element;
+    }
+
+    const followingBtn = findButtonByText(account.element, ['Following']);
+    if (!followingBtn) {
+      const followBtn = findButtonByText(account.element, ['Follow', 'Follow Back']);
+      if (followBtn) return { skipped: true, reason: 'already not following' };
+      throw new Error('Could not find Following button.');
+    }
+
+    followingBtn.click();
+    await sleep(CONFIG.POST_CLICK_WAIT_MS);
+
+    let unfollowBtn = findButtonByText(document.body, ['Unfollow']);
+    for (let i = 0; i < 5 && !unfollowBtn; i++) {
+      await sleep(200);
+      unfollowBtn = findButtonByText(document.body, ['Unfollow']);
+    }
+
+    if (!unfollowBtn) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      throw new Error('Unfollow confirmation button not found.');
+    }
+
+    unfollowBtn.click();
+    await sleep(CONFIG.POST_CLICK_WAIT_MS);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return { skipped: false };
+  }
+
+  function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function getBatchPauseDuration() {
+    const elapsedMin = state.startTime
+      ? (Date.now() - state.startTime) / 60000
+      : 0;
+
+    if (elapsedMin < CONFIG.RANDOM_PHASE_START_MINUTES) {
+      return CONFIG.INITIAL_PAUSE_DURATION_MS;
+    }
+
+    if (state.pauseQueue.length === 0) {
+      state.pauseQueue = shuffleArray(CONFIG.RANDOM_PAUSE_MINUTES).map((m) => m * 60000);
+    }
+    return state.pauseQueue.shift();
+  }
+
+  async function runUnfollow() {
+    state.isRunning = true;
+    state.cancelRequested = false;
+    state.unfollowedCount = 0;
+    state.startTime = Date.now();
+    state.pauseQueue = [];
+
+    const targets = state.accounts.filter((a) => !state.whitelist.has(a.username));
+    updateStatus(`Unfollowing ${targets.length} accounts…`);
+    updateProgress(0, targets.length);
+
+    for (let i = 0; i < targets.length; i++) {
+      if (state.cancelRequested) break;
+      while (state.isPaused) {
+        updateStatus('Paused. Click Resume to continue.');
+        await sleep(500);
+        if (state.cancelRequested) break;
+      }
+      if (state.cancelRequested) break;
+
+      const account = targets[i];
+      updateStatus(`Unfollowing @${account.username} (${i + 1}/${targets.length})…`);
+
+      try {
+        const result = await unfollowAccount(account);
+        if (!result.skipped) {
+          state.unfollowedCount++;
+          updateProgress(state.unfollowedCount, targets.length);
+        } else {
+          log(`@${account.username}: ${result.reason}`);
+        }
+      } catch (err) {
+        log(`@${account.username}: error — ${err.message}`);
+      }
+
+      if (state.cancelRequested) break;
+
+      if (i < targets.length - 1) {
+        if (
+          state.unfollowedCount > 0 &&
+          state.unfollowedCount % CONFIG.PAUSE_AFTER_EVERY === 0
+        ) {
+          const pauseMs = getBatchPauseDuration();
+          updateStatus(
+            `Pausing ${(pauseMs / 60000).toFixed(1)}m after ${CONFIG.PAUSE_AFTER_EVERY} unfollows…`
+          );
+          await sleep(pauseMs);
+        } else {
+          await sleep(CONFIG.DELAY_BETWEEN_MS);
+        }
+      }
+    }
+
+    state.isRunning = false;
+    state.isPaused = false;
+    updateStatus(state.cancelRequested ? 'Cancelled.' : 'Done.');
+    updateControls();
+  }
+
   // TODO: implement remaining functions in following tasks
 
   // Remove any existing instance and boot
