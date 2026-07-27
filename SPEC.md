@@ -8,7 +8,8 @@
 Give an Instagram user a lightweight way to review everyone they follow, mark accounts they want to keep, and bulk-unfollow the rest with human-like pacing:
 
 - **4,000 ms** delay between each unfollow action.
-- **30,000 ms** pause after every 5 unfollows.
+- **30,000 ms** pause after every 5 unfollows for the first 30 minutes of runtime.
+- After 30 minutes of runtime, the post-batch pause rotates randomly through **4, 5, 6, and 7 minutes**.
 - Visual progress, pause/resume, and cancel controls.
 
 ## 2. Scope
@@ -44,7 +45,8 @@ Give an Instagram user a lightweight way to review everyone they follow, mark ac
 7. User clicks **Start Unfollow**.
 8. Script unfollows unchecked accounts one at a time:
    - Wait 4,000 ms between each unfollow.
-   - After every 5 unfollows, pause 30,000 ms.
+   - After every 5 unfollows, pause 30,000 ms for the first 30 minutes of runtime.
+   - After 30 minutes of runtime, the post-batch pause rotates randomly through 4, 5, 6, and 7 minutes.
 9. Progress bar updates; user can cancel at any time.
 
 ## 4. Technical Design
@@ -76,6 +78,12 @@ function collectAccounts():
 ### 4.3 Unfollow algorithm
 
 ```text
+function getBatchPause(elapsedMinutes, counter):
+    if elapsedMinutes < 30:
+        return 30,000 ms
+    else:
+        return next value from shuffled rotation [4 min, 5 min, 7 min, 6 min]
+
 for each account not whitelisted:
     if paused or cancelled: stop
     click "Following" button on the account row
@@ -83,11 +91,13 @@ for each account not whitelisted:
     click "Unfollow" in confirmation dialog
     increment counter
     update progress UI
+    sleep 4,000 ms
     if counter % 5 == 0:
-        sleep 30,000 ms
-    else:
-        sleep 4,000 ms
+        pauseDuration = getBatchPause(elapsed runtime in minutes, counter)
+        sleep pauseDuration
 ```
+
+The random rotation must shuffle the four values and consume them one at a time. When the shuffled list is exhausted, reshuffle and continue. This avoids immediate repeats while keeping the distribution unpredictable.
 
 ### 4.4 UI requirements
 
@@ -108,7 +118,9 @@ for each account not whitelisted:
 - Expose configuration at the top of the script so delays are easy to change:
   - `DELAY_BETWEEN_MS = 4000`
   - `PAUSE_AFTER_EVERY = 5`
-  - `PAUSE_DURATION_MS = 30000`
+  - `INITIAL_PAUSE_DURATION_MS = 30000`
+  - `RANDOM_PAUSE_MINUTES = [4, 5, 6, 7]`
+  - `RANDOM_PHASE_START_MINUTES = 30`
 
 ## 5. File Structure
 
@@ -125,7 +137,8 @@ ig-unfollow/
 - [ ] User can check/uncheck accounts to whitelist them.
 - [ ] Clicking Start unfollows only unchecked accounts.
 - [ ] Each unfollow is spaced by 4,000 ms.
-- [ ] After every 5 unfollows, the script pauses for 30,000 ms.
+- [ ] For the first 30 minutes of runtime, after every 5 unfollows the script pauses for 30,000 ms.
+- [ ] After 30 minutes of runtime, after every 5 unfollows the script pauses for a randomly rotated value from [4, 5, 6, 7] minutes.
 - [ ] Cancel button stops the run immediately.
 - [ ] Errors for individual accounts are shown without crashing the run.
 
