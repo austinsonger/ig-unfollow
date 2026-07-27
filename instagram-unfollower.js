@@ -287,6 +287,207 @@
     updateControls();
   }
 
+  /* ---------- UI ---------- */
+
+  function createStyles() {
+    const style = document.createElement('style');
+    style.textContent = `
+      #ig-unfollow-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.75);
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      #ig-unfollow-modal {
+        background: #fff;
+        color: #262626;
+        width: 480px;
+        max-width: 90vw;
+        max-height: 85vh;
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+      }
+      .iguf-dark #ig-unfollow-modal { background: #1c1c1c; color: #f5f5f5; }
+      #ig-unfollow-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #dbdbdb;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .iguf-dark #ig-unfollow-header { border-color: #333; }
+      #ig-unfollow-header h2 { margin: 0; font-size: 18px; }
+      #ig-unfollow-close {
+        background: none;
+        border: none;
+        font-size: 22px;
+        cursor: pointer;
+        color: inherit;
+      }
+      #ig-unfollow-body {
+        padding: 16px 20px;
+        overflow-y: auto;
+        flex: 1;
+      }
+      #ig-unfollow-search {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #dbdbdb;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        font-size: 14px;
+        box-sizing: border-box;
+      }
+      .iguf-dark #ig-unfollow-search { background: #262626; border-color: #444; color: #f5f5f5; }
+      #ig-unfollow-actions {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+      }
+      #ig-unfollow-actions button {
+        padding: 6px 12px;
+        border: 1px solid #dbdbdb;
+        background: #fafafa;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .iguf-dark #ig-unfollow-actions button { background: #262626; border-color: #444; color: #f5f5f5; }
+      #ig-unfollow-list {
+        max-height: 40vh;
+        overflow-y: auto;
+        border: 1px solid #dbdbdb;
+        border-radius: 8px;
+      }
+      .iguf-dark #ig-unfollow-list { border-color: #444; }
+      .iguf-account {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-bottom: 1px solid #efefef;
+        cursor: pointer;
+      }
+      .iguf-dark .iguf-account { border-color: #333; }
+      .iguf-account:last-child { border-bottom: none; }
+      .iguf-account:hover { background: #fafafa; }
+      .iguf-dark .iguf-account:hover { background: #262626; }
+      .iguf-account img {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+      .iguf-account input { margin-left: auto; width: 18px; height: 18px; }
+      .iguf-info { display: flex; flex-direction: column; }
+      .iguf-username { font-weight: 600; font-size: 14px; }
+      .iguf-name { font-size: 12px; color: #8e8e8e; }
+      #ig-unfollow-footer {
+        padding: 14px 20px;
+        border-top: 1px solid #dbdbdb;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .iguf-dark #ig-unfollow-footer { border-color: #333; }
+      #ig-unfollow-status { font-size: 13px; color: #8e8e8e; min-height: 18px; }
+      #ig-unfollow-progress-bg {
+        height: 6px;
+        background: #efefef;
+        border-radius: 3px;
+        overflow: hidden;
+        display: none;
+      }
+      #ig-unfollow-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: #0095f6;
+        transition: width 0.3s ease;
+      }
+      #ig-unfollow-controls {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+      #ig-unfollow-controls button {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .iguf-btn-primary { background: #0095f6; color: #fff; }
+      .iguf-btn-secondary { background: #efefef; color: #262626; }
+      .iguf-btn-danger { background: #ed4956; color: #fff; }
+      .iguf-btn-primary:disabled, .iguf-btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+      #ig-unfollow-log {
+        max-height: 80px;
+        overflow-y: auto;
+        font-size: 12px;
+        color: #ed4956;
+        white-space: pre-wrap;
+      }
+    `;
+    return style;
+  }
+
+  function buildUI() {
+    const overlay = document.createElement('div');
+    overlay.id = 'ig-unfollow-overlay';
+    if (document.documentElement.classList.contains('dark')) overlay.classList.add('iguf-dark');
+
+    overlay.innerHTML = `
+      <div id="ig-unfollow-modal">
+        <div id="ig-unfollow-header">
+          <h2>Instagram Bulk Unfollower</h2>
+          <button id="ig-unfollow-close">×</button>
+        </div>
+        <div id="ig-unfollow-body">
+          <div style="font-size:13px;color:#ed4956;margin-bottom:10px;">
+            ⚠️ Instagram may limit or flag automated actions. Use at your own risk.
+          </div>
+          <input id="ig-unfollow-search" type="text" placeholder="Search accounts…" />
+          <div id="ig-unfollow-actions">
+            <button id="ig-unfollow-select-all">Select all</button>
+            <button id="ig-unfollow-deselect-all">Deselect all</button>
+            <button id="ig-unfollow-invert">Invert</button>
+          </div>
+          <div id="ig-unfollow-list"><div style="padding:20px;text-align:center;color:#8e8e8e;">Click "Scan following" to begin.</div></div>
+        </div>
+        <div id="ig-unfollow-footer">
+          <div id="ig-unfollow-status">Ready.</div>
+          <div id="ig-unfollow-progress-bg"><div id="ig-unfollow-progress-fill"></div></div>
+          <div id="ig-unfollow-controls">
+            <button id="ig-unfollow-scan" class="iguf-btn-secondary">Scan following</button>
+            <button id="ig-unfollow-start" class="iguf-btn-primary" disabled>Start unfollow</button>
+            <button id="ig-unfollow-pause" class="iguf-btn-secondary" disabled>Pause</button>
+            <button id="ig-unfollow-cancel" class="iguf-btn-danger" disabled>Cancel</button>
+          </div>
+          <div id="ig-unfollow-log"></div>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(createStyles());
+    document.body.appendChild(overlay);
+
+    bindEvents();
+  }
+
+  function destroy() {
+    const overlay = $('#ig-unfollow-overlay');
+    if (overlay) overlay.remove();
+  }
+
   // TODO: implement remaining functions in following tasks
 
   // Remove any existing instance and boot
