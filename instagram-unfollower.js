@@ -488,9 +488,164 @@
     if (overlay) overlay.remove();
   }
 
-  // TODO: implement remaining functions in following tasks
+  function renderList() {
+    const list = $('#ig-unfollow-list');
+    if (state.filtered.length === 0) {
+      list.innerHTML = '<div style="padding:20px;text-align:center;color:#8e8e8e;">No accounts found.</div>';
+      return;
+    }
 
-  // Remove any existing instance and boot
+    list.innerHTML = '';
+    for (const account of state.filtered) {
+      const row = document.createElement('div');
+      row.className = 'iguf-account';
+      row.innerHTML = `
+        <img src="${account.avatar || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'}" alt="" />
+        <div class="iguf-info">
+          <span class="iguf-username">${escapeHtml(account.username)}</span>
+          <span class="iguf-name">${escapeHtml(account.displayName)}</span>
+        </div>
+        <input type="checkbox" ${state.whitelist.has(account.username) ? 'checked' : ''} data-username="${escapeHtml(account.username)}" />
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          const cb = row.querySelector('input');
+          cb.checked = !cb.checked;
+          toggleAccount(account.username, cb.checked);
+        }
+      });
+      row.querySelector('input').addEventListener('change', (e) => {
+        toggleAccount(account.username, e.target.checked);
+      });
+      list.appendChild(row);
+    }
+  }
+
+  function toggleAccount(username, keep) {
+    if (keep) state.whitelist.add(username);
+    else state.whitelist.delete(username);
+    updateCount();
+  }
+
+  function setAll(value) {
+    state.accounts.forEach((a) => {
+      if (value) state.whitelist.add(a.username);
+      else state.whitelist.delete(a.username);
+    });
+    renderList();
+    updateCount();
+  }
+
+  function invertSelection() {
+    state.accounts.forEach((a) => {
+      if (state.whitelist.has(a.username)) state.whitelist.delete(a.username);
+      else state.whitelist.add(a.username);
+    });
+    renderList();
+    updateCount();
+  }
+
+  function updateCount() {
+    const kept = state.whitelist.size;
+    const total = state.accounts.length;
+    updateStatus(`${kept} kept / ${total - kept} to unfollow / ${total} total`);
+  }
+
+  function updateStatus(text) {
+    state.status = text;
+    const el = $('#ig-unfollow-status');
+    if (el) el.textContent = text;
+  }
+
+  function updateProgress(done, total) {
+    const bg = $('#ig-unfollow-progress-bg');
+    const fill = $('#ig-unfollow-progress-fill');
+    if (!bg || !fill) return;
+    bg.style.display = 'block';
+    fill.style.width = total ? `${(done / total) * 100}%` : '0%';
+  }
+
+  function updateControls() {
+    const start = $('#ig-unfollow-start');
+    const pause = $('#ig-unfollow-pause');
+    const cancel = $('#ig-unfollow-cancel');
+    const scan = $('#ig-unfollow-scan');
+    if (!start) return;
+
+    start.disabled = state.isRunning || state.accounts.length === 0;
+    pause.disabled = !state.isRunning;
+    cancel.disabled = !state.isRunning;
+    scan.disabled = state.isRunning;
+    pause.textContent = state.isPaused ? 'Resume' : 'Pause';
+  }
+
+  function log(message) {
+    const el = $('#ig-unfollow-log');
+    if (el) el.textContent += message + '\n';
+    console.log('[ig-unfollower]', message);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function bindEvents() {
+    $('#ig-unfollow-close').addEventListener('click', destroy);
+    $('#ig-unfollow-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'ig-unfollow-overlay') destroy();
+    });
+
+    $('#ig-unfollow-scan').addEventListener('click', async () => {
+      try {
+        $('#ig-unfollow-scan').disabled = true;
+        await collectAccounts();
+        renderList();
+        updateStatus(`Found ${state.accounts.length} accounts. Checked = keep following.`);
+        $('#ig-unfollow-start').disabled = state.accounts.length === 0;
+      } catch (err) {
+        updateStatus(`Error: ${err.message}`);
+        console.error('[ig-unfollower]', err);
+      }
+    });
+
+    $('#ig-unfollow-start').addEventListener('click', () => {
+      if (state.isRunning) return;
+      runUnfollow();
+      updateControls();
+    });
+
+    $('#ig-unfollow-pause').addEventListener('click', () => {
+      state.isPaused = !state.isPaused;
+      $('#ig-unfollow-pause').textContent = state.isPaused ? 'Resume' : 'Pause';
+      updateStatus(state.isPaused ? 'Paused.' : 'Resuming…');
+    });
+
+    $('#ig-unfollow-cancel').addEventListener('click', () => {
+      state.cancelRequested = true;
+      state.isPaused = false;
+      updateStatus('Cancelling…');
+    });
+
+    $('#ig-unfollow-select-all').addEventListener('click', () => setAll(true));
+    $('#ig-unfollow-deselect-all').addEventListener('click', () => setAll(false));
+    $('#ig-unfollow-invert').addEventListener('click', invertSelection);
+
+    $('#ig-unfollow-search').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      state.filtered = state.accounts.filter(
+        (a) =>
+          a.username.toLowerCase().includes(q) ||
+          (a.displayName && a.displayName.toLowerCase().includes(q))
+      );
+      renderList();
+    });
+  }
+
+  /* ---------- Entry ---------- */
   destroy();
   buildUI();
   updateStatus('Open your Following list, then click Scan following.');
