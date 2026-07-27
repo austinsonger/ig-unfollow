@@ -52,11 +52,51 @@
 
   function findFollowingDialog() {
     const dialogs = $$('[role="dialog"]');
+
+    // Strategy 1: dialog whose full text mentions "following".
     for (const dialog of dialogs) {
       const text = (dialog.innerText || dialog.textContent || '').toLowerCase();
       if (text.includes('following')) return dialog;
     }
+
+    // Strategy 2: dialog whose heading mentions "following".
+    for (const dialog of dialogs) {
+      const headings = dialog.querySelectorAll('h1, h2, h3, div[role="dialog"] > div > div');
+      for (const h of headings) {
+        const text = (h.innerText || h.textContent || '').trim().toLowerCase();
+        if (text === 'following') return dialog;
+      }
+    }
+
+    // Strategy 3: any dialog that contains multiple profile links and a Following button.
+    for (const dialog of dialogs) {
+      const rows = findAccountRows(dialog);
+      if (rows.length >= 3) {
+        const followingBtn = findButtonByText(dialog, ['Following']);
+        if (followingBtn) return dialog;
+      }
+    }
+
+    // Strategy 4: if URL ends in /following/, return the first dialog as a best-effort fallback.
+    if (/\/following\/?$/.test(location.pathname) && dialogs.length > 0) {
+      return dialogs[0];
+    }
+
     return null;
+  }
+
+  function debugDialogs() {
+    const dialogs = $$('[role="dialog"]');
+    console.group('[ig-unfollower] Dialog debug');
+    console.log('URL:', location.href);
+    console.log('Dialogs found:', dialogs.length);
+    dialogs.forEach((d, i) => {
+      const text = (d.innerText || d.textContent || '').slice(0, 200).replace(/\s+/g, ' ');
+      const rows = findAccountRows(d).length;
+      const hasFollowingBtn = !!findButtonByText(d, ['Following']);
+      console.log(`Dialog ${i}:`, { text, rows, hasFollowingBtn });
+    });
+    console.groupEnd();
   }
 
   function findScrollableContainer(dialog) {
@@ -125,8 +165,9 @@
 
     const dialog = findFollowingDialog();
     if (!dialog) {
+      debugDialogs();
       throw new Error(
-        'Could not find the Following dialog. Open your profile, click "Following", then run this script.'
+        'Could not find the Following dialog. Open your profile, click "Following", then run this script. Run window.igUnfollowerDebug() in the console for details.'
       );
     }
 
@@ -646,6 +687,7 @@
   }
 
   /* ---------- Entry ---------- */
+  window.igUnfollowerDebug = debugDialogs;
   destroy();
   buildUI();
   updateStatus('Open your Following list, then click Scan following.');
