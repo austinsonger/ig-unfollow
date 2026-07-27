@@ -40,6 +40,43 @@
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  /* ---------- DOM helpers ---------- */
+
+  function $(selector, root = document) {
+    return root.querySelector(selector);
+  }
+
+  function $$(selector, root = document) {
+    return Array.from(root.querySelectorAll(selector));
+  }
+
+  function findFollowingDialog() {
+    const dialogs = $$('[role="dialog"]');
+    for (const dialog of dialogs) {
+      const text = (dialog.innerText || dialog.textContent || '').toLowerCase();
+      if (text.includes('following')) return dialog;
+    }
+    return null;
+  }
+
+  function findScrollableContainer(dialog) {
+    const candidates = dialog.querySelectorAll('*');
+    for (const el of candidates) {
+      if (el.scrollHeight > el.clientHeight + 10) return el;
+    }
+    return dialog;
+  }
+
+  function findButtonByText(root, texts) {
+    const buttons = root.querySelectorAll('button');
+    const targets = texts.map((t) => t.toLowerCase());
+    for (const btn of buttons) {
+      const text = (btn.innerText || btn.textContent || '').trim().toLowerCase();
+      if (targets.includes(text)) return btn;
+    }
+    return null;
+  }
+
   // TODO: implement remaining functions in following tasks
 
   // Remove any existing instance and boot
