@@ -53,6 +53,21 @@ test('toggleSelection normalizes the username it is given', () => {
   assert.deepEqual([...toggleSelection(on, 'alice')], []);
 });
 
+test('toggleSelection does not gate on selectability — computeTargets is the gate', () => {
+  // toggleSelection can add non-selectable keys (e.g., fans or whitelisted accounts),
+  // but computeTargets re-derives the actual unfollow list and excludes them.
+  const selection = toggleSelection(new Set(), 'dave'); // dave is not selectable (youFollow: false)
+  assert.deepEqual([...selection], ['dave']);
+  const targets = computeTargets(accounts, selection, new Set());
+  assert.deepEqual(targets.map((a) => a.key), []); // dave is excluded by computeTargets
+
+  // Same holds for whitelisted accounts
+  const selection2 = toggleSelection(new Set(), 'bob');
+  assert.deepEqual([...selection2], ['bob']);
+  const targets2 = computeTargets(accounts, selection2, new Set(['bob']));
+  assert.deepEqual(targets2.map((a) => a.key), []); // bob is excluded by computeTargets
+});
+
 test('pruneSelection drops unknown keys and newly whitelisted accounts', () => {
   const out = pruneSelection(new Set(['alice', 'bob', 'ghost']), accounts, new Set(['bob']));
   assert.deepEqual([...out], ['alice']);

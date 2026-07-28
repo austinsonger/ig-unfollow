@@ -29,6 +29,11 @@ export function removeFromSelection(selection, accounts) {
   return next;
 }
 
+// toggleSelection does not perform eligibility checks (no isSelectable gate). This is safe
+// because computeTargets() re-derives the actual unfollow list and enforces the gate there.
+// UI disables checkboxes for non-selectable rows to prevent this function from being called
+// with ineligible usernames; if it is called anyway, the selected key persists but will be
+// excluded when computing targets before any destructive action.
 export function toggleSelection(selection, username) {
   const key = normalizeUsername(username);
   const next = new Set(selection);
