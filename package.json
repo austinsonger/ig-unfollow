@@ -1,0 +1,14 @@
+{
+  "name": "ig-unfollow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Instagram Bulk Unfollower — copy-paste console script.",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
+}
