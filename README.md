@@ -1,5 +1,7 @@
 # Instagram Bulk Unfollower
 
+[](https://private-user-images.githubusercontent.com/26654315/632096079-2afbc9c2-3e38-4187-bb1f-9fbf2d963b0a.png)
+
 A single-file browser console script for reviewing and bulk-unfollowing Instagram accounts. It uses Instagram's internal GraphQL API to build your following list and the authenticated web API to perform unfollows.
 
 ## ⚠️ Warning
