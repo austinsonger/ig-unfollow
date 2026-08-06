@@ -4,6 +4,7 @@ A single-file browser console script for reviewing and bulk-unfollowing Instagra
 
 ## ⚠️ Warning
 
+
 Instagram's Terms of Service discourage automated actions. Using this script may trigger rate limits or account review. Run it slowly, keep the tab active, and use at your own risk. This script does not send any data outside your browser or to any third party — all requests go directly to Instagram's servers.
 
 ## How to use
